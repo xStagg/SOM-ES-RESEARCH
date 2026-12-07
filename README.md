@@ -19,25 +19,62 @@ Current summary (development seeds only, 2D Rastrigin):
 - Pheromone-guided deferral with a FIFO queue can let a flagged candidate be evaluated later and still improve the search, but results across seeds are mixed and no consistent advantage over global or random-deferral controls has been shown.
 - No evaluation savings have been demonstrated. Every method uses the same 2,000-evaluation budget.
 
-## Repository layout
+The code was recently refactored from the notebooks into `src/`. Before new experiments, the refactor must reproduce earlier results (seed 42 baseline final best 0.011912; seed 42 SOM policy 0.032713).
 
-The repository is being reorganized. Current and target layout:
+## Repository layout
 
 ```text
 README.md
-docs/            research log, notes, meeting notes
-notebooks/       experiment notebooks (numbered)
-reports/figures/ figures
-src/             shared code (planned)
-configs/         one config per experiment (planned)
-results/         run outputs (raw logs are git-ignored)
+pyproject.toml, uv.lock   uv-managed environment
+docs/                     research log and notes
+  research_log.md
+  notes/                  Typst notes, PDFs, weekly notes
+notebooks/                numbered experiment notebooks
+  archive/                old exploratory notebooks
+reports/figures/          figures
+src/                      shared code
+  config.py               default settings
+  objectives.py           Rastrigin, bounds, normalization, reflection
+  som.py                  SOM
+  pheromone.py            evaporating evidence and flag rules
+  es.py                   ES runner (baseline / som / global / random)
+  metrics.py              run summaries and target attainment
+tests/                    pytest tests
+configs/                  one config per experiment (to be filled)
+results/                  run outputs (raw logs are git-ignored)
 ```
 
-Notebooks currently in the repository root:
+Notebooks:
 
-- `1st_prototype_experiment.ipynb`, `2nd_prototype_experiment.ipynb`: early prototypes
-- `ES_SOM_PHEROMONE.ipynb`: audits and pheromone experiments
-- `study.ipynb`: exploratory notebook
+- `01_prototype_experiment.ipynb`, `02_prototype_experiment.ipynb`: early prototypes
+- `03_ES_SOM_PHEROMONE.ipynb`: audits and pheromone experiments
+
+## Setup
+
+The project uses [uv](https://docs.astral.sh/uv/) and Python 3.12 or later.
+
+```bash
+git clone https://github.com/xStagg/SOM-ES-RESEARCH.git
+cd SOM-ES-RESEARCH
+uv sync
+uv run pytest
+```
+
+In VS Code, open a notebook and select the `.venv` interpreter as the kernel. From a notebook in `notebooks/`, make `src` importable with:
+
+```python
+import sys
+sys.path.insert(0, "..")
+
+from src.config import DEFAULT_CONFIG
+from src.es import run_es
+```
+
+Enable output stripping once per clone so large notebook outputs are not committed:
+
+```bash
+uv run nbstripout --install
+```
 
 ## Methodology rules
 
@@ -50,4 +87,4 @@ Notebooks currently in the repository root:
 
 ## Reproducing results
 
-Each experiment should record its config, random seeds, code version and environment. Parameters belong in config files, not edited source. Clear notebook outputs before committing (for example with `nbstripout`).
+Each experiment should record its config, random seeds, code version and environment. Parameters belong in config files, not edited source. Commit `uv.lock` so the environment can be rebuilt exactly.
