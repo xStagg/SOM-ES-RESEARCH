@@ -1,3 +1,0 @@
-Headless tests: 7 passed.
-Demo result: {'fitness': 2436.5491878781377, 'progress': 2011.6567449878428, 'progress_fraction': 1.0046315944521733, 'elapsed': 32.916666666666664, 'physics_steps': 3950, 'reason': 'finished', 'finished': True, 'checkpoints': 8, 'total_reward': 2436.5491878781377}
-Pygame GUI not tested in this execution environment.
