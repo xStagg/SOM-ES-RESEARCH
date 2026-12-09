@@ -1,4 +1,3 @@
-"""Where notebooks write figures and tables."""
 from pathlib import Path
 
 
@@ -12,7 +11,7 @@ def find_root(start=None):
 
 try:
     ROOT = find_root()
-except FileNotFoundError:  # e.g. running outside the repository
+except FileNotFoundError:
     ROOT = Path.cwd()
 
 FIGURES = ROOT / "reports" / "figures"
@@ -20,11 +19,10 @@ RESULTS = ROOT / "results"
 
 
 def save_figure(fig, name):
-    """Save a Plotly (HTML) or Matplotlib (PNG) figure into reports/figures."""
     FIGURES.mkdir(parents=True, exist_ok=True)
     if hasattr(fig, "write_html"):
         path = FIGURES / f"{name}.html"
-        fig.write_html(path)
+        fig.write_html(path, include_plotlyjs="cdn")
     else:
         path = FIGURES / f"{name}.png"
         fig.savefig(path, dpi=150, bbox_inches="tight")
