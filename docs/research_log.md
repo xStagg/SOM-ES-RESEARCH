@@ -17,7 +17,7 @@ The (1+1)-ES track (E01-E04) is closed as a mixed result. After the supervisor m
 | E05 | Retention x maximum-wait sensitivity (ES) | Paused |
 | E06 | Rate- and delay-matched SOM vs random-selection control (ES) | Paused |
 | E07 | Confirmation on untouched seeds (ES) | Paused |
-| E08 | Re-run of the E02/E03 audits in higher dimensions and with larger grids (ES, existing code) | Planned |
+| E08 | Re-run of the E02/E03 audits in higher dimensions and with larger grids (ES, existing code) | Done, negative under the pre-registered rule |
 | P01 | PSO: revisit rate and region concentration across dimensions (observation only) | Planned |
 | P02 | SOM grid-size and dimension study against grid and k-means baselines | Planned |
 | P03 | PSO with a SOM-guided action (re-seeding stagnating particles) vs controls | Planned |
@@ -72,16 +72,55 @@ To clarify with the supervisor: what "more complex models" means (surrogate or m
 - Reading: mean waits are close to the 100-step limit, so the policy mostly delays and reorders evaluations. Random deferral achieves similar gains, so reordering may explain part of the effect. Deferral rates differ between methods, so the comparison is not rate-matched.
 - Decision: no demonstrated SOM-specific advantage in the (1+1)-ES. ES follow-ups (E05-E07) are paused.
 
+## E08 - Audits in higher dimensions and larger SOM grids
+
+- Date: 2026-12-09. Motivation: supervisor expected the SOM to perform best in higher dimensions and with a larger grid.
+- Setting: (1+1)-ES on Rastrigin, observation only (every offspring evaluated). Dimension {2, 10, 30} with budgets {2,000, 5,000, 10,000}; SOM grid {3x3, 6x6, 10x10}; seeds 0-9 (development). Mutation step length held constant across dimensions (per-coordinate fraction x sqrt(2/d)). Audits: fixed SOM (trained on the first 50 evaluations), SOM retrained every 100 evaluations on the last 200 points, and the global rule. Rule: previous 100 offspring, at least 5 visits, mean gain <= 0.001. Differences from E03: minimum visits 5 and retraining every 100 (instead of 50).
+- Pre-registered rule: a (dimension, grid) pair is a regional-advantage candidate only if (1) fixed-SOM largest region share < 50%, (2) the retrained SOM flags fewer improving candidates than the global rule, and (3) the flag-fraction gap is <= 10 points.
+
+### Results (means over 10 seeds)
+
+| d | Grid | Fixed largest share | Window share | Evidence coverage | Agreement with global | SOM flag rate | Global flag rate | Improving flagged, SOM / global | Improving candidates per run |
+|---|---|---|---|---|---|---|---|---|---|
+| 2 | 3x3 | 65.9% | 21.8% | 98.3% | 84.4% | 85.2% | 72.8% | 4.0 / 3.5 | 10.6 |
+| 2 | 6x6 | 62.2% | 9.3% | 30.4% | 31.5% | 24.1% | 72.8% | 1.4 / 3.5 | 10.6 |
+| 2 | 10x10 | 53.1% | 5.9% | 8.7% | 23.8% | 4.8% | 72.8% | 0.8 / 3.5 | 10.6 |
+| 10 | 3x3 | 50.3% | 18.3% | 98.0% | 91.9% | 93.8% | 88.9% | 4.8 / 4.1 | 6.7 |
+| 10 | 6x6 | 24.4% | 7.6% | 21.5% | 24.0% | 19.9% | 88.9% | 1.5 / 4.1 | 6.7 |
+| 10 | 10x10 | 17.3% | 4.6% | 2.3% | 11.3% | 1.5% | 88.9% | 0.4 / 4.1 | 6.7 |
+| 30 | 3x3 | 86.6% | 22.3% | 98.3% | 95.1% | 89.5% | 87.2% | 10.2 / 8.6 | 16.7 |
+| 30 | 6x6 | 56.2% | 9.4% | 27.4% | 25.7% | 22.5% | 87.2% | 6.1 / 8.6 | 16.7 |
+| 30 | 10x10 | 42.4% | 5.7% | 7.2% | 12.3% | 4.4% | 87.2% | 2.2 / 8.6 | 16.7 |
+
+- Final best (mean): about 0.51 (d=2), 98 (d=10) and 305 (d=30); the fixed-step ES is far from the optimum in higher dimensions, and improving candidates are rare (7-17 per run).
+- Concentration: the fixed-SOM largest share falls monotonically with grid size in every dimension, but not with dimension (d=10 is the most spread; d=30 with 3x3 is the most concentrated at 86.6%). The window share is nearly identical across dimensions (about 22%, 9%, 6% for the three grids) and follows grid size, which is expected since the retrained SOM is fit to the window itself.
+- Evidence: coverage falls from about 98% (3x3) to 21-30% (6x6) and 2-9% (10x10). Agreement with the global rule follows the same pattern, so the low agreement at large grids is mostly abstention for lack of evidence, not independent decisions.
+- Fixed SOM at 10x10 still behaves like a global detector: 85% flags and 87% agreement with the global rule at d=30, because later offspring remain concentrated in a few neurons.
+- Improving candidates: at 6x6 and 10x10 the retrained SOM flags fewer improving candidates in every dimension (10/10 seeds at d=10 and d=30 with 10x10), but it also flags far fewer candidates overall. Relative to their flag rates, improvers are over-represented among the large-grid SOM flags (d=30, 10x10: about 13% of improvers in 4.4% of flags; d=10, 10x10: about 6% in 1.5%) and under-represented among global flags (d=30: about 52% of improvers in 87% of flags). These shares are computed from the summary means; with 7-17 improving events per run they indicate a direction only.
+
+### Pre-registered check
+
+- Condition 1 holds at d=10 (6x6, 10x10) and d=30 (10x10). Condition 2 holds at every 6x6 and 10x10 cell. Condition 3 holds only for 3x3 at d=10 and d=30 (gaps 4.9 and 2.4 points); gaps at 6x6 and 10x10 are 49-87 points.
+- No cell satisfies all three conditions: no regional-advantage candidate.
+
+### Reading
+
+- Supported: a larger grid spreads later offspring across more regions.
+- Not supported: higher dimension improving the SOM; large-grid decisions that beat the global rule. Larger grids produce fewer flags on thin evidence, not better ones.
+- Likely cause (untested): the window (100 offspring) and minimum visits (5) were not scaled with the number of neurons. Evidence pooling over neighbouring neurons or a window scaled with the grid are candidate fixes.
+
+### Limits
+
+- Rastrigin only; development seeds only; one rule setting per grid; retraining every 100 evaluations; ES improves rarely in 10-30 dimensions, so the improving-flagged comparison rests on few events. The 10x10 maps are trained on 200 points (about two per neuron).
+
+### Decision
+
+- Log E08 as a negative result under the pre-registered rule. Do not adjust the rule retroactively.
+- Carry the evidence-coverage question into P01/P02: scale the window with the grid or pool evidence over neighbouring neurons, and report coverage next to every flag comparison. Any such rule needs its own pre-registered criteria.
+
 ## Planned experiments
 
 All settings below are proposals to be fixed before any run. Development seeds are 0-9 and 42. Untouched seeds 100-129 are reserved for confirmation and must not be used while tuning.
-
-### E08 - Audits in higher dimensions and larger grids (ES, existing code)
-
-- Question: does the SOM regional rule behave differently from the global rule when the dimension grows and the grid is larger?
-- Design: (1+1)-ES with the same audits as E02/E03; dimension in {2, 10, 30}; grid in {3x3, 6x6, 10x10}; budget scaled with dimension (to be fixed); seeds 0-9.
-- Metrics: largest-region share of later offspring; number of occupied neurons; agreement with the global rule; improving candidates flagged; flagged improvement share; SOM quantization and topographic error.
-- Pre-registered reading: a regional advantage would require the largest-region share to fall well below the 95.1% seen in E02 and the SOM rule to flag fewer improving candidates than the global rule at a similar flag rate. Otherwise E08 is a further negative result.
 
 ### P01 - PSO revisit rate and region concentration
 
