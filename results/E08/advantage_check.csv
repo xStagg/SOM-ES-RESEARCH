@@ -1,0 +1,10 @@
+,dimension,grid,neurons,fixed_largest_share,retrained_improving_flagged,global_improving_flagged,flag_fraction_gap,seeds_fewer_improving,seeds_more_improving,improving_candidates,seeds,c1_spread,c2_fewer_improving,c3_similar_rate,regional_advantage_candidate
+0,2,3x3,9,0.6586153846153846,4.0,3.5,0.12448657187993672,1,4,10.6,10,False,False,False,False
+1,2,6x6,36,0.6216923076923078,1.4,3.5,0.48651922064244346,7,0,10.6,10,False,True,False,False
+2,2,10x10,100,0.530974358974359,0.8,3.5,0.679410215903107,8,1,10.6,10,False,True,False,False
+3,10,3x3,9,0.5031515151515151,4.8,4.1,0.04915288834456011,0,4,6.7,10,False,False,True,False
+4,10,6x6,36,0.24444444444444446,1.5,4.1,0.6899775464380487,8,1,6.7,10,True,True,False,False
+5,10,10x10,100,0.17284848484848483,0.4,4.1,0.873831394162074,10,0,6.7,10,True,True,False,False
+6,30,3x3,9,0.8656984924623116,10.2,8.6,0.02371956763309435,0,8,16.7,10,False,False,True,False
+7,30,6x6,36,0.562070351758794,6.1,8.6,0.6470653601373876,6,1,16.7,10,False,True,False,False
+8,30,10x10,100,0.4241105527638191,2.2,8.6,0.8270936458228104,10,0,16.7,10,True,True,False,False
