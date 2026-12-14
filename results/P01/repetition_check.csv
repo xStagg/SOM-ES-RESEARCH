@@ -1,0 +1,7 @@
+,dimension,grid,runs,collapsed_runs,median_collapse_evaluation,median_share_after_collapse,substantial_repetition
+0,2,6x6,10,10,2970.0,0.505,True
+1,2,10x10,10,10,2970.0,0.505,True
+2,10,6x6,10,5,3510.0,0.06,False
+3,10,10x10,10,5,3510.0,0.06,False
+4,30,6x6,10,7,4440.0,0.125,False
+5,30,10x10,10,7,4440.0,0.125,False
