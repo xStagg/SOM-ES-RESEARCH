@@ -18,7 +18,8 @@ The (1+1)-ES track (E01-E04) is closed as a mixed result. After the supervisor m
 | E06 | Rate- and delay-matched SOM vs random-selection control (ES) | Paused |
 | E07 | Confirmation on untouched seeds (ES) | Paused |
 | E08 | Re-run of the E02/E03 audits in higher dimensions and with larger grids (ES, existing code) | Done, negative under the pre-registered rule |
-| P01 | PSO: revisit rate and region concentration across dimensions (observation only) | Planned |
+| E09 | Evidence rules on large grids: minimum visits vs window vs pooling over neighbouring neurons (ES) | Done, negative under the pre-registered rule |
+| P01 | PSO: repetition, concentration and regional audit across dimensions (observation only) | Ready to run (notebook 06) |
 | P02 | SOM grid-size and dimension study against grid and k-means baselines | Planned |
 | P03 | PSO with a SOM-guided action (re-seeding stagnating particles) vs controls | Planned |
 | A01 | ACO (ACOR-style archive pheromone) vs SOM-region pheromone | Possible, after P01-P03 |
@@ -118,16 +119,58 @@ To clarify with the supervisor: what "more complex models" means (surrogate or m
 - Log E08 as a negative result under the pre-registered rule. Do not adjust the rule retroactively.
 - Carry the evidence-coverage question into P01/P02: scale the window with the grid or pool evidence over neighbouring neurons, and report coverage next to every flag comparison. Any such rule needs its own pre-registered criteria.
 
+## E09 - Evidence rules: minimum visits, window size, pooling
+
+- Date: 2026-12-09. Motivation: E08 showed that 6x6 and 10x10 grids leave most candidates without enough regional evidence (coverage 2-30%).
+- Setting: (1+1)-ES on Rastrigin, observation only; dimension {10, 30} with budgets {5,000, 10,000}; grid {6x6, 10x10}; seeds 0-19 (development); mutation step length constant across dimensions; SOM retrained every 100 evaluations on the last 200 points, shared by all variants. All variants judge the same candidates (evaluation 400 onward). Variants: reference (window 100, minimum 5 visits); minimum visits 1/2/3; window 200/400; pooling over neighbouring neurons within Chebyshev grid distance 1/2/3 (visits and gains summed). Control: global recent-progress rule with the same window.
+- Metrics: coverage (share of candidates with enough evidence); flag gap (difference in flag rate to the global rule); lift = P(improving | flagged) / P(improving), below 1 is better; delta lift = lift minus the global rule's lift, with a 95% interval from resampling seeds (2,000 draws).
+- Pre-registered rule: a variant shows a regional advantage in a cell only if coverage >= 80%, flag gap <= 10 points, and the whole interval of delta lift is below 0. Pooling is judged better than lowering minimum visits only if its interval does not overlap the minimum-visits interval at comparable coverage.
+
+### Results (20 seeds; coverage and delta lift with 95% interval)
+
+| Variant | d=10, 6x6 | d=10, 10x10 | d=30, 6x6 | d=30, 10x10 |
+|---|---|---|---|---|
+| Reference (W100, min 5) | 19%; +0.29 [-0.15, +0.74] | 1%; +0.36 [-0.97, +3.57] | 25%; +0.42 [+0.12, +0.73] | 6%; +1.45 [+0.56, +2.55] |
+| Minimum visits 1 | 94%; +0.10 [+0.02, +0.18] | 67%; +0.02 [-0.14, +0.18] | 95%; +0.03 [-0.01, +0.08] | 69%; +0.05 [-0.04, +0.11] |
+| Pooling radius 1 | 100%; +0.06 [+0.00, +0.13] | 87%; +0.06 [-0.04, +0.14] | 100%; +0.01 [-0.01, +0.04] | 90%; +0.04 [-0.00, +0.09] |
+| Pooling radius 2 | 100%; +0.02 [-0.04, +0.08] | 100%; +0.06 [-0.01, +0.11] | 100%; +0.02 [-0.01, +0.04] | 100%; +0.02 [-0.01, +0.05] |
+| Pooling radius 3 | 100%; +0.01 [-0.04, +0.07] | 100%; +0.02 [-0.03, +0.08] | 100%; +0.01 [-0.01, +0.03] | 100%; +0.02 [-0.01, +0.04] |
+| Window 400 | 99%; +0.25 [+0.12, +0.37] | 41%; +0.13 [-0.09, +0.39] | 98%; +0.30 [+0.20, +0.40] | 39%; +0.42 [+0.19, +0.62] |
+
+- Coverage: pooling reaches at least 87% in every cell (about 100% from radius 2). Lowering the minimum to 1 visit reaches 94-95% on 6x6 but only 67-69% on 10x10. A longer window (400) reaches 98-99% on 6x6 but only 39-41% on 10x10. On 10x10, pooling is the only family that reaches 80%.
+- Decision quality: no variant has a delta-lift interval entirely below 0, so no cell passes the pre-registered check. Pooling stays close to 0 (+0.01 to +0.06); the reference and thin-evidence variants are worse than the global rule when coverage is low (for example minimum 3 visits at d=30, 10x10: +0.69 [+0.25, +1.13]).
+- Pooling approaches the global rule: with radius 3 it flags 91-96% of candidates (global rule: 90-93%), the flag gap falls to 1-3 points and delta lift to +0.01/+0.02. At that point the regions add no information.
+- Pooling against minimum visits: where both reach 80% (6x6), the intervals overlap, so quality is indistinguishable; pooling has higher coverage and a smaller flag gap, and it is the only usable option on 10x10.
+- Window length helps the global rule rather than the SOM: its lift falls from 0.91 (window 100) to 0.68 (window 400) at d=10, and from 0.88 to 0.59 at d=30; no SOM variant follows.
+- Counts: 3.8 improving candidates per run at d=10 and 10.4 at d=30 after evaluation 400 (76 and 208 events over 20 seeds).
+
+### Reading
+
+- Supported: pooling over neighbouring neurons restores evidence coverage on large grids; lowering minimum visits or lengthening the window does not on 10x10.
+- Not supported: any regional advantage over the global rule in the (1+1)-ES. Where coverage is restored, the rule behaves like the global rule; where it is not, flagged candidates are more often improving than average (hypothesis, untested: regions with enough visits are those near the current parent).
+- The (1+1)-ES follows one search point, so one region is visited at a time; this likely limits what regions can add.
+
+### Limits
+
+- Rastrigin only; development seeds; few improving events per run; global-rule lift is itself close to 1 at window 100 because it flags about 90% of candidates.
+
+### Decision
+
+- Log E09 as a negative result under the pre-registered rule. The ES track is closed (E01-E04, E08, E09).
+- Carry pooling (radius 1-2) into the PSO work as the default evidence rule, and report coverage next to every flag comparison.
+
 ## Planned experiments
 
 All settings below are proposals to be fixed before any run. Development seeds are 0-9 and 42. Untouched seeds 100-129 are reserved for confirmation and must not be used while tuning.
 
-### P01 - PSO revisit rate and region concentration
+### P01 - PSO repetition, concentration and regional audit
 
-- Question: how much repeated exploration does a PSO run contain, and how is it distributed across SOM regions?
-- Design: inertia-weight PSO, observation only (every particle position evaluated and logged in the same format as run_logged_es); dimension in {2, 10, 30}; Rastrigin first, then at least one more multimodal objective; seeds 0-9.
-- Metrics: revisit rate using a Chebyshev cube (note that a fixed cube side becomes nearly empty in high dimensions, so also report SOM-region concentration); iterations to swarm collapse; evaluations spent after collapse.
-- Controls: global stagnation rule (global best unchanged for k iterations), random flags.
+- Question: how much repeated exploration does a PSO run contain, how are evaluations distributed over SOM regions, and do regions (with the E09 evidence rules) identify unproductive evaluations better than the global rule?
+- Design: inertia-weight global-best PSO, observation only (every particle position evaluated and logged with the columns the audits need); 30 particles, inertia 0.729, c1 = c2 = 1.49445, velocity clamp 20% of the range; Rastrigin; dimension {2, 10, 30}; 6,000 evaluations; grid {6x6, 10x10}; seeds 0-9. "Improvement" is the gain in the swarm's global best; gains below 0.001 count as 0. The nine E09 evidence variants are audited on the same candidates (evaluation 400 onward).
+- Metrics: swarm collapse (span below 0.05) and share of evaluations after it; revisit rate within Chebyshev distance 0.02 and 0.05, before and after collapse; fixed-SOM largest-region share; coverage, flag gap, lift and delta lift as in E09.
+- Pre-registered reading: R1, repeated exploration is substantial if the median share of evaluations after collapse is >= 30%; R2, regional advantage as in E09 (coverage >= 80%, flag gap <= 10 points, delta-lift interval below 0).
+- Controls: global recent-progress rule with the same window; a random rule has lift 1 by construction.
+- Notebook: `notebooks/06_P01_pso_audit.ipynb`; code: `src/pso.py`, `src/pso_plots.py`.
 
 ### P02 - Grid size and dimension study
 
