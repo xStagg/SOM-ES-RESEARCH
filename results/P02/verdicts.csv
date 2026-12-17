@@ -1,0 +1,11 @@
+dimension,10,10,30,30
+grid,10x10,6x6,10x10,6x6
+competitor,,,,
+GLOBAL,SOM better,SOM better,SOM better,SOM better
+GTIME,SOM better,SOM better,SOM better,SOM better
+PARTICLE,SOM better,SOM better,SOM better,SOM better
+KNN,SOM worse,SOM worse,SOM better,indistinguishable
+SOMNN,indistinguishable,SOM better,SOM better,SOM better
+KMEANS,SOM better,SOM better,SOM better,SOM better
+PCAGRID,SOM better,SOM better,SOM better,SOM better
+RAND,indistinguishable,SOM better,SOM better,SOM better
