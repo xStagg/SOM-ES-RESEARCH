@@ -1,10 +1,10 @@
 # Research log
 
-Dated entries: question, settings, result, decision. All results so far use 2D Rastrigin and development seeds; they are exploratory, not validated.
+Dated entries: question, settings, result, decision. ES results (E01-E09) use Rastrigin and development seeds; PSO results (P01, P01b) use Rastrigin in 10 and 30 dimensions (and 2 for P01) and development seeds. All are exploratory, not validated.
 
-## Direction (updated 2026-12-09)
+## Direction (updated 2026-12-17)
 
-The (1+1)-ES track (E01-E04) is closed as a mixed result. After the supervisor meeting of 2026-12-09 the work moves to population algorithms with memory (PSO first, ACO possibly after), in higher dimensions and with larger SOM grids. See the meeting entry below.
+The (1+1)-ES track (E01-E04, E08, E09) is closed as a negative or mixed result. After the supervisor meeting of 2026-12-09 the work moved to PSO. P01 and P01b show that SOM-region rules with pooled evidence identify unproductive PSO evaluations better than the global recent-progress rule, and that this holds across PSO parameters. The global control is weak and region-free alternatives are untested, so P02 asks whether the SOM itself matters. ACO is possible afterwards.
 
 ## Experiment register
 
@@ -19,10 +19,11 @@ The (1+1)-ES track (E01-E04) is closed as a mixed result. After the supervisor m
 | E07 | Confirmation on untouched seeds (ES) | Paused |
 | E08 | Re-run of the E02/E03 audits in higher dimensions and with larger grids (ES, existing code) | Done, negative under the pre-registered rule |
 | E09 | Evidence rules on large grids: minimum visits vs window vs pooling over neighbouring neurons (ES) | Done, negative under the pre-registered rule |
-| P01 | PSO: repetition, concentration and regional audit across dimensions (observation only) | Ready to run (notebook 06) |
-| P02 | SOM grid-size and dimension study against grid and k-means baselines | Planned |
+| P01 | PSO: repetition, concentration and regional audit across dimensions (observation only) | Done, regional advantage in 4 of 6 cells |
+| P01b | Sensitivity of P01 to PSO inertia, c1/c2, topology and swarm size | Done, advantage in 6 of 7 configurations per dimension |
+| P02 | Is the SOM better than simpler region partitions and detectors? (AUC) | Ready to run (notebook 08) |
 | P03 | PSO with a SOM-guided action (re-seeding stagnating particles) vs controls | Planned |
-| A01 | ACO (ACOR-style archive pheromone) vs SOM-region pheromone | Possible, after P01-P03 |
+| A01 | ACO (ACOR-style archive pheromone) vs SOM-region pheromone | Possible, after P02-P03 |
 
 ## Meeting with the supervisor - 2026-12-09
 
@@ -159,35 +160,103 @@ To clarify with the supervisor: what "more complex models" means (surrogate or m
 - Log E09 as a negative result under the pre-registered rule. The ES track is closed (E01-E04, E08, E09).
 - Carry pooling (radius 1-2) into the PSO work as the default evidence rule, and report coverage next to every flag comparison.
 
+## P01 - PSO repetition, concentration and regional audit
+
+- Date: 2026-12-16. Motivation: a swarm visits several regions at once, unlike the (1+1)-ES.
+- Setting: inertia-weight global-best PSO, observation only (every particle position evaluated); 30 particles, inertia 0.729, c1 = c2 = 1.49445, velocity clamp 20% of the range; Rastrigin; dimension {2, 10, 30}; 6,000 evaluations; grid {6x6, 10x10}; seeds 0-9 (development). "Improvement" is the gain in the swarm's global best; gains below 0.001 count as 0. The nine E09 evidence variants are audited on the same candidates (evaluation 400 onward); control: global recent-progress rule with the same window. SOM retrained every 100 evaluations on the last 200 points.
+- Pre-registered reading: R1, repeated exploration is substantial if the median share of evaluations after swarm collapse (span below 0.05) is >= 30%; R2, regional advantage as in E09 (coverage >= 80%, flag gap <= 10 points, delta-lift interval entirely below 0).
+
+### Repetition (R1)
+
+| d | Collapsed runs | Median collapse evaluation | Median share after collapse | Revisit rate (eps 0.05): all / before / after | Median final best | Fixed largest share, 6x6 / 10x10 |
+|---|---|---|---|---|---|---|
+| 2 | 10/10 | 2,970 | 50.5% | 99% / 98% / 100% | 0.0 | 83.5% / 75.4% |
+| 10 | 5/10 | 3,510 | 6% | 77% / 72% / 100% | 7.0 | 77.8% / 63.7% |
+| 30 | 7/10 | 4,440 | 12.5% | 65% / 58% / 100% | 55.5 | 79.7% / 75.9% |
+
+- R1 holds only at d=2, where the swarm finds the optimum and then repeats it for half the budget. At d=10 and d=30 the strict criterion is not met (half the runs at d=10 and three of ten at d=30 never collapse), yet 65-77% of evaluations have an earlier neighbour within 0.05, and the swarm is stuck in local minima. Repetition is widespread before the collapse, so R1 understates it.
+- Later evaluations concentrate in few regions of a map trained on the initial swarm (largest region 64-84% of evaluations, against 17-54% for the ES in E08).
+
+### Regional audit (R2)
+
+- Improving candidates per run after evaluation 400: 7.5 (d=2), 54.9 (d=10), 95.7 (d=30). Global-rule flag rate (window 100): 96.7%, 69.1%, 29.3%; its lift: 0.81, 0.94, 0.95.
+- Nine variants pass all three conditions, in four of six cells (delta lift with 95% interval; coverage; flag gap):
+
+| Cell | Variant | Coverage | Flag gap | Delta lift |
+|---|---|---|---|---|
+| d=2, 6x6 | Minimum 1 visit | 92% | 5.1 pts | -0.10 [-0.13, -0.05] |
+| d=2, 6x6 | Window 400 | 93% | 1.8 pts | -0.34 [-0.49, -0.18] |
+| d=10, 6x6 | Minimum 2 visits | 80% | 3.3 pts | -0.15 [-0.23, -0.08] |
+| d=10, 6x6 | Pooling radius 1 / 2 / 3 | 98-100% | 9.5 / 6.1 / 2.3 pts | -0.19 / -0.11 / -0.04 |
+| d=10, 10x10 | Pooling radius 1 | 84% | 1.7 pts | -0.19 [-0.25, -0.13] |
+| d=10, 10x10 | Pooling radius 3 | 100% | 8.2 pts | -0.15 [-0.19, -0.10] |
+| d=30, 6x6 | Pooling radius 3 | 100% | 3.9 pts | -0.11 [-0.13, -0.10] |
+
+- No variant passes at d=2 10x10 and d=30 10x10. At d=30 10x10, all three pooling variants have delta lift between -0.33 and -0.40 with intervals far below 0, but flag 19-27 points more than the global rule, so they fail the flag-gap condition. Flagging more candidates pushes lift towards 1, so this is not an artefact in the favourable direction; the condition is conservative here. The same holds for pooling radius 1 and 2 at d=30 6x6 (-0.38 and -0.30; gaps 26 and 12 points) and radius 2 at d=10 10x10 (-0.21; gap 10.4 points).
+- The reference rule (window 100, 5 visits, no pooling) is worse than the global rule when coverage is thin (for example +1.30 [+1.05, +1.52] at d=10 10x10), as in E09.
+
+### Reading
+
+- First evidence of a regional advantage over the global rule, in contrast with the ES. Plausible mechanism (untested): improvements in a swarm come from particles exploring little-visited regions while others stagnate elsewhere, which a global rule cannot see.
+- Caveats: the global control is weak (lift close to 1, and 1.26 at d=30 with window 400), so beating it is easy; the effect may reflect visit density rather than the SOM; 54 variant-by-cell comparisons without correction; development seeds only.
+
+### Decision
+
+- Carry pooling over neighbouring neurons into the PSO work. Test the SOM against simpler partitions, region-free density and stronger global controls (P02). Check robustness to PSO parameters (P01b).
+
+## P01b - Sensitivity to PSO parameters and topology
+
+- Date: 2026-12-17. Setting: P01 audit (6x6 grid, dimensions 10 and 30, 6,000 evaluations, seeds 0-9) on seven configurations, one factor at a time, fixed before the run and inside the order-2 stability region c1 + c2 < 24 (1 - w^2) / (7 - 5 w): STD (P01 setting); W04 (inertia 0.4); W09 (inertia 0.9, c1 = c2 = 0.85); COG (c1 = 2, c2 = 1); SOC (c1 = 1, c2 = 2); RING (ring topology, two neighbours); N60 (60 particles). A relative collapse criterion (per-coordinate RMS dispersion below 0.02) is reported next to the strict one. STD reproduces P01 exactly (same variants pass).
+- Pre-registered reading: S1, parameters act in the expected direction; S2, the advantage is robust in a dimension if a pooling variant passes the P01 check in at least 5 of 7 configurations; S3, Spearman correlation between revisit rate and the best pooling delta lift (descriptive).
+
+### Results
+
+| Config | d=10: share after collapse / revisit / final best | d=30: share after collapse / revisit / final best |
+|---|---|---|
+| STD | 50% / 77% / 7.0 | 58% / 65% / 55.5 |
+| W04 | 90% / 94% / 14.4 | 89% / 91% / 78.8 |
+| W09 | 0% / 54% / 14.4 | 0% / 33% / 87.4 |
+| COG | 0% / 67% / 8.5 | 33% / 52% / 51.5 |
+| SOC | 60% / 81% / 9.0 | 47% / 59% / 67.6 |
+| RING | 0% / 64% / 9.8 | 0% / 48% / 80.6 |
+| N60 | 0% / 60% / 11.6 | 14% / 33% / 75.5 |
+
+- S1: W04 collapses in all runs; W09, RING and N60 collapse much less, COG less. SOC at d=30 is slightly slower than STD (unexpected). Slower collapse lowers the revisit rate (down to 33%) but does not improve the final value; only COG matches STD (51.5 vs 55.5 at d=30). Repetition remains substantial in every configuration.
+- S2: a pooling variant passes in 6 of 7 configurations at both d=10 and d=30, so the advantage is robust by the stated rule. d=10: STD P1/P2/P3; W04, W09, COG, SOC, N60 P2 and P3. d=30: P3 in STD, W09, COG, SOC, N60; P1, P2, P3 in W04. RING passes nowhere, because of the flag-gap condition only (pooling variants flag 13-57 points more than the global rule); its delta lift is the most negative (-0.38 to -0.68, intervals far below 0). Of 42 pooling-variant-by-configuration-by-dimension combinations, 41 have a delta-lift interval entirely below 0 (the exception is P1 for W04 at d=10).
+- The advantage is smallest when the swarm collapses completely (W04: delta lift -0.02 to -0.05, global-rule lift as low as 0.45 at d=10), and largest when the swarm stays partly active (RING, COG, N60). This agrees with the idea that regions matter when stagnation is local, not global (reading, not tested).
+- S3: Spearman rho = +0.64 (p = 0.12) at d=10 and +0.07 (p = 0.88) at d=30, with seven points; inconclusive.
+
+### Reading and limits
+
+- Supported: the regional advantage of P01 does not depend on one PSO setting. Not supported: that tuning removes the redundancy or improves the result within this budget.
+- Limits: one factor at a time; 6x6 grid only; Rastrigin; development seeds; weak global control (lift 0.8-1.3 in most configurations); no multiple-comparison correction; in the ring topology the audit still measures gains of the global best.
+
+### Decision
+
+- Run P02 (SOM against simpler partitions and detectors). Baselines for P03 must include a well-tuned PSO (COG), a ring topology, random restarts and a global-rule-triggered re-seeding.
+
 ## Planned experiments
 
 All settings below are proposals to be fixed before any run. Development seeds are 0-9 and 42. Untouched seeds 100-129 are reserved for confirmation and must not be used while tuning.
 
-### P01 - PSO repetition, concentration and regional audit
+### P02 - Is the SOM better than simpler partitions and detectors? (ready to run)
 
-- Question: how much repeated exploration does a PSO run contain, how are evaluations distributed over SOM regions, and do regions (with the E09 evidence rules) identify unproductive evaluations better than the global rule?
-- Design: inertia-weight global-best PSO, observation only (every particle position evaluated and logged with the columns the audits need); 30 particles, inertia 0.729, c1 = c2 = 1.49445, velocity clamp 20% of the range; Rastrigin; dimension {2, 10, 30}; 6,000 evaluations; grid {6x6, 10x10}; seeds 0-9. "Improvement" is the gain in the swarm's global best; gains below 0.001 count as 0. The nine E09 evidence variants are audited on the same candidates (evaluation 400 onward).
-- Metrics: swarm collapse (span below 0.05) and share of evaluations after it; revisit rate within Chebyshev distance 0.02 and 0.05, before and after collapse; fixed-SOM largest-region share; coverage, flag gap, lift and delta lift as in E09.
-- Pre-registered reading: R1, repeated exploration is substantial if the median share of evaluations after collapse is >= 30%; R2, regional advantage as in E09 (coverage >= 80%, flag gap <= 10 points, delta-lift interval below 0).
-- Controls: global recent-progress rule with the same window; a random rule has lift 1 by construction.
-- Notebook: `notebooks/06_P01_pso_audit.ipynb`; code: `src/pso.py`, `src/pso_plots.py`.
-
-### P02 - Grid size and dimension study
-
-- Question: does a larger SOM grid improve regional discrimination in higher dimensions, and is the SOM better than simpler region partitions?
-- Design: grid in {3x3, 6x6, 10x10, 15x15}; baselines: uniform grid and k-means with the same number of regions; same audit as E02/E03.
-- Cost to track: SOM training time grows with neurons and training points.
+- Question: does the SOM add anything over (1) per-particle or time-since-progress rules, (2) a random partition, (3) region-free local density, (4) k-means or a regular grid?
+- Design: the P01 PSO (standard setting), dimension {10, 30}, 6,000 evaluations, grid {6x6, 10x10}, seeds 0-9. Each detector scores every candidate by the mean recent gain of the global best over its evidence; candidates from evaluation 400 onward, identical for all detectors. Detectors: GLOBAL (window 100), GTIME (evaluations since the last material gain), PARTICLE (own particle's last 5 personal-best gains), KNN (k = 10, 25, 50 nearest earlier points, no regions), and pooled partitions with radius 1, 2, 3: SOM (lattice pooling), SOMNN (same SOM, nearest neurons in input space), KMEANS, PCAGRID (regular grid on the two main components, lattice pooling), RAND (random centres). All partitions have the same number of regions and training points (last 200 evaluations, refit every 100); pooled radius r covers about (2r+1)^2 regions; fewer than 5 pooled visits falls back to the global score and counts as not covered.
+- Metric: AUC, the probability that an improving candidate (gain of the global best >= 0.001) has a higher score than a non-improving one (ties count one half); 0.5 is no information. It needs no flag threshold, which removes the flag-rate confound of E08-E09 and P01.
+- Pre-registered reading: each family is represented by its best variant; the 95% interval of the difference in AUC (best SOM variant minus best competitor variant) resamples seeds and re-selects the best variant each time. "SOM better" if the interval is above 0, "SOM worse" if below, otherwise indistinguishable. The SOM is special only if it beats KMEANS, PCAGRID and SOMNN in both dimensions on at least one grid; local density suffices if it does not beat KNN.
+- Notebook: `notebooks/08_P02_partition_baselines.ipynb`; code: `src/partitions.py`, `src/partition_audit.py`, `src/partition_plots.py`.
 
 ### P03 - PSO with a SOM-guided action
 
 - Question: does re-seeding stagnating particles in low-activity regions beat simpler restarts under an equal evaluation budget?
-- Design: methods = PSO baseline; global-stagnation re-seeding; random re-seeding; SOM-guided re-seeding. Every method spends the same budget.
+- Design: methods = standard PSO; well-tuned PSO (COG); ring topology; global-rule-triggered re-seeding; random restarts; SOM-guided re-seeding, with the detector chosen by P02. Every method spends the same budget.
 - Rationale: skipping an evaluation is risky (E02-E04 showed flagged candidates can improve); re-seeding changes where the swarm searches instead of withholding evaluations.
 
 ### A01 - ACO
 
 - Question: how does a SOM-region pheromone with evaporation compare with an ACOR-style archive of best solutions?
-- Status: only after P01-P03 give a clear picture.
+- Status: only after P02-P03 give a clear picture.
 
 ## Paused ES experiments
 
@@ -200,5 +269,5 @@ All settings below are proposals to be fixed before any run. Development seeds a
 - What does "more complex models" mean: surrogate or model-assisted algorithms, or population algorithms with memory?
 - What counts as success: better final objective, fewer evaluations to a target, or an analysis of when the SOM helps?
 - Which benchmark functions, dimensions and evaluation budgets are expected for PSO?
-- Should the SOM stay as the region memory, or should a simpler archive be tested first?
+- Should the SOM store as the region memory, or should a simpler archive be tested first?
 - Expected deliverable: report, paper draft or presentation?
