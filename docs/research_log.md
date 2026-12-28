@@ -1,10 +1,10 @@
 # Research log
 
-Dated entries: question, settings, result, decision. ES results (E01-E09) use Rastrigin and development seeds; PSO results (P01, P01b) use Rastrigin in 10 and 30 dimensions (and 2 for P01) and development seeds. All are exploratory, not validated.
+Dated entries: question, settings, result, decision. ES results (E01-E09) use Rastrigin and development seeds; PSO results (P01, P01b, P02) use Rastrigin in 10 and 30 dimensions (and 2 for P01) and development seeds. All are exploratory, not validated.
 
-## Direction (updated 2026-12-17)
+## Direction (updated 2026-12-28)
 
-The (1+1)-ES track (E01-E04, E08, E09) is closed as a negative or mixed result. After the supervisor meeting of 2026-12-09 the work moved to PSO. P01 and P01b show that SOM-region rules with pooled evidence identify unproductive PSO evaluations better than the global recent-progress rule, and that this holds across PSO parameters. The global control is weak and region-free alternatives are untested, so P02 asks whether the SOM itself matters. ACO is possible afterwards.
+The (1+1)-ES track (E01-E04, E08, E09) is closed as a negative or mixed result. After the supervisor meeting of 2026-12-09 the work moved to PSO. P01 and P01b show that region rules identify unproductive PSO evaluations better than the global rule. P02 shows that the SOM is the best partition and beats the global, time-based and per-particle rules, but that a region-free kNN rule is as good or better. The accuracy of the SOM as a detector is therefore not what sets it apart. The roadmap tests three possible roles for the SOM (detector, memory that tells where to search, index for large archives) one at a time; see "Planned experiments".
 
 ## Experiment register
 
@@ -21,9 +21,12 @@ The (1+1)-ES track (E01-E04, E08, E09) is closed as a negative or mixed result. 
 | E09 | Evidence rules on large grids: minimum visits vs window vs pooling over neighbouring neurons (ES) | Done, negative under the pre-registered rule |
 | P01 | PSO: repetition, concentration and regional audit across dimensions (observation only) | Done, regional advantage in 4 of 6 cells |
 | P01b | Sensitivity of P01 to PSO inertia, c1/c2, topology and swarm size | Done, advantage in 6 of 7 configurations per dimension |
-| P02 | Is the SOM better than simpler region partitions and detectors? (AUC) | Ready to run (notebook 08) |
-| P03 | PSO with a SOM-guided action (re-seeding stagnating particles) vs controls | Planned |
-| A01 | ACO (ACOR-style archive pheromone) vs SOM-region pheromone | Possible, after P02-P03 |
+| P02 | Is the SOM better than simpler region partitions and detectors? (AUC) | Done: SOM beats other partitions and global rules; a region-free kNN rule is as good or better |
+| P02b | Smaller scales, finer grids and other functions (development seeds); freezes the detectors for P02c | Ready to run (notebook 09) |
+| P02c | Confirmation of the frozen detectors on untouched seeds 100-129 | Ready to run after P02b (notebook 10) |
+| P03 | Re-seeding stagnating particles: trigger (global / kNN / SOM) x target (random / farthest point / SOM low-activity) | Planned, after P02c |
+| P04 | SOM as an index for kNN queries on large archives: exactness, cost | Planned, independent of P02b-P03 |
+| A01 | ACO (ACOR-style archive pheromone) vs SOM-region pheromone | Possible, after P03 |
 
 ## Meeting with the supervisor - 2026-12-09
 
@@ -235,28 +238,118 @@ To clarify with the supervisor: what "more complex models" means (surrogate or m
 
 - Run P02 (SOM against simpler partitions and detectors). Baselines for P03 must include a well-tuned PSO (COG), a ring topology, random restarts and a global-rule-triggered re-seeding.
 
+## P02 - Is the SOM better than simpler partitions and detectors?
+
+- Date: run 2026-12-17; entry written 2026-12-28. Motivation: in P01 and P01b regional rules beat the global rule, but the global control was weak and region-free alternatives were never tried.
+- Setting: standard PSO of P01 (30 particles, inertia 0.729, c1 = c2 = 1.49445), Rastrigin, dimension {10, 30}, 6,000 evaluations, grid {6x6, 10x10}, seeds 0-9 (development), 21 detectors per cell, same candidates (evaluation 400 onward). Score = mean recent gain of the global best over the detector's evidence; metric = AUC for separating improving candidates (gain >= 0.001) from the others; 0.5 is no information. Detectors: GLOBAL (window 100), GTIME, PARTICLE (own particle's last 5 personal-best gains), KNN10/25/50 (no regions), and SOM, SOMNN (same SOM, nearest neurons instead of lattice), KMEANS, PCAGRID, RAND with pooling radius 1, 2, 3. Same number of regions and training points for every partition (last 200 evaluations, refit every 100).
+- Pre-registered reading: each family is represented by its best variant; "SOM better" if the 95% interval (seed bootstrap, 2,000 draws, best variant re-selected each time) of the AUC difference lies above 0. The SOM is special only if it beats KMEANS, PCAGRID and SOMNN in both dimensions on at least one grid; local density suffices if the SOM does not beat KNN.
+
+### Results (mean AUC of each family's best variant, 10 seeds)
+
+| Detector | d=10, 6x6 | d=10, 10x10 | d=30, 6x6 | d=30, 10x10 |
+|---|---|---|---|---|
+| GLOBAL | 0.557 | 0.557 | 0.464 | 0.464 |
+| GTIME | 0.576 | 0.576 | 0.506 | 0.506 |
+| PARTICLE | 0.655 | 0.655 | 0.580 | 0.580 |
+| KNN (k = 10) | 0.715 | 0.715 | 0.595 | 0.595 |
+| SOM | 0.674 (r1) | 0.686 (r1) | 0.606 (r1) | 0.615 (r2) |
+| SOMNN | 0.639 | 0.688 | 0.554 | 0.604 |
+| KMEANS | 0.599 | 0.658 | 0.486 | 0.547 |
+| PCAGRID | 0.591 | 0.615 | 0.500 | 0.530 |
+| RAND | 0.630 | 0.690 | 0.515 | 0.574 |
+
+Difference in AUC, best SOM variant minus best competitor variant (verdict in brackets when not "SOM better"):
+
+| Competitor | d=10, 6x6 | d=10, 10x10 | d=30, 6x6 | d=30, 10x10 |
+|---|---|---|---|---|
+| GLOBAL | +0.117 | +0.130 | +0.143 | +0.151 |
+| GTIME | +0.098 | +0.110 | +0.100 | +0.109 |
+| PARTICLE | +0.018 | +0.031 | +0.026 | +0.035 |
+| KNN | -0.042 (worse) | -0.029 (worse) | +0.011 (indistinguishable) | +0.019 |
+| SOMNN | +0.034 | -0.002 (indistinguishable) | +0.053 | +0.011 |
+| KMEANS | +0.075 | +0.029 | +0.121 | +0.068 |
+| PCAGRID | +0.082 | +0.071 | +0.106 | +0.085 |
+| RAND | +0.043 | -0.004 (indistinguishable) | +0.091 | +0.040 |
+
+- Coverage: the best SOM variants cover 98% (6x6, radius 1) and 83-98% (10x10); the other detectors cover 92-100%.
+
+### Reading (pre-registered guide)
+
+- Regions carry information beyond the global rule: yes, in all four cells (+0.10 to +0.15 against GLOBAL and GTIME; +0.02 to +0.035 against PARTICLE, a small margin). The global rule is below chance at d=30 (AUC 0.464), so it was a very weak control in P01.
+- The SOM is special among partitions: yes on 6x6 in both dimensions (it beats KMEANS, PCAGRID and SOMNN). The lattice adds +0.01 to +0.05 over the same SOM without it, and nothing at d=10, 10x10. K-means is not better than random centres in any cell (for example 0.599 vs 0.630 at d=10, 6x6), so learning the partition by density is not what helps.
+- Region-free density suffices: at d=10 kNN is better than the SOM (+0.03 to +0.04 AUC); at d=30 the SOM is ahead by only 0.011 (not significant, 6x6) and 0.019 (10x10).
+- Scale: in every family the smallest scale is the best (radius 1, k = 10), and AUC falls towards the global rule as pooling grows. The best variants lie at the edge of the tested range, so finer scales may do better (untested).
+- Hypothesis (untested): improvements come from particles reaching little-visited areas, which a nearby-evidence measure sees and a global rule does not; regions are one way to get that measure, not the only one.
+
+### Limits
+
+- Development seeds; best variant chosen on the same seeds (symmetrically across families); Rastrigin and one PSO only; improving candidates in a run are correlated (intervals resample seeds); AUC says where improvements are, not that acting on it saves evaluations.
+- At d=30 the differences between the best SOM and kNN are within 0.02 AUC; with 10 seeds this is a weak ordering.
+
+### Decision
+
+- The SOM's value as a more accurate detector is not established: a kNN rule matches or beats it. Do not claim a SOM advantage in detection.
+- Test the other roles of the SOM separately (roadmap): kNN scales and finer grids on development seeds (P02b), confirmation of frozen detectors on untouched seeds (P02c), the SOM as a memory that says where to search (P03) and as an index (P04).
+
 ## Planned experiments
 
-All settings below are proposals to be fixed before any run. Development seeds are 0-9 and 42. Untouched seeds 100-129 are reserved for confirmation and must not be used while tuning.
+All settings below are proposals to be fixed before any run. Development seeds are 0-9 and 42. Untouched seeds 100-129 are reserved for confirmation (P02c and later) and must not be used while tuning.
 
-### P02 - Is the SOM better than simpler partitions and detectors? (ready to run)
+### What the SOM could be for
 
-- Question: does the SOM add anything over (1) per-particle or time-since-progress rules, (2) a random partition, (3) region-free local density, (4) k-means or a regular grid?
-- Design: the P01 PSO (standard setting), dimension {10, 30}, 6,000 evaluations, grid {6x6, 10x10}, seeds 0-9. Each detector scores every candidate by the mean recent gain of the global best over its evidence; candidates from evaluation 400 onward, identical for all detectors. Detectors: GLOBAL (window 100), GTIME (evaluations since the last material gain), PARTICLE (own particle's last 5 personal-best gains), KNN (k = 10, 25, 50 nearest earlier points, no regions), and pooled partitions with radius 1, 2, 3: SOM (lattice pooling), SOMNN (same SOM, nearest neurons in input space), KMEANS, PCAGRID (regular grid on the two main components, lattice pooling), RAND (random centres). All partitions have the same number of regions and training points (last 200 evaluations, refit every 100); pooled radius r covers about (2r+1)^2 regions; fewer than 5 pooled visits falls back to the global score and counts as not covered.
-- Metric: AUC, the probability that an improving candidate (gain of the global best >= 0.001) has a higher score than a non-improving one (ties count one half); 0.5 is no information. It needs no flag threshold, which removes the flag-rate confound of E08-E09 and P01.
-- Pre-registered reading: each family is represented by its best variant; the 95% interval of the difference in AUC (best SOM variant minus best competitor variant) resamples seeds and re-selects the best variant each time. "SOM better" if the interval is above 0, "SOM worse" if below, otherwise indistinguishable. The SOM is special only if it beats KMEANS, PCAGRID and SOMNN in both dimensions on at least one grid; local density suffices if it does not beat KNN.
-- Notebook: `notebooks/08_P02_partition_baselines.ipynb`; code: `src/partitions.py`, `src/partition_audit.py`, `src/partition_plots.py`.
+| Role | Claim to test | Where | What would count against it |
+|---|---|---|---|
+| A. Detector | The SOM scores candidates better than simpler rules | P02, P02b, P02c | kNN or another simple rule is as good (P02: true at d=10) |
+| B. Memory that says where to search | Low-activity neurons point to unexplored regions that simpler geometry cannot find as cheaply | P03 | A farthest-point or random target works as well |
+| C. Index | The SOM answers the same neighbour queries as direct search with far fewer distance computations on large archives | P04 | A k-d tree or brute force is faster at equal exactness |
+| D. Diagnostic | Maps of activity and improvement are informative for the researcher | all notebooks | qualitative only; not a research claim |
 
-### P03 - PSO with a SOM-guided action
+E01 already shows exact neighbour sets with 99.4% fewer archive checks at 3x3 and 50 points (no wall-clock gain). Role B is the one a kNN rule cannot fill by itself, because it scores candidates and does not say where to go.
 
-- Question: does re-seeding stagnating particles in low-activity regions beat simpler restarts under an equal evaluation budget?
-- Design: methods = standard PSO; well-tuned PSO (COG); ring topology; global-rule-triggered re-seeding; random restarts; SOM-guided re-seeding, with the detector chosen by P02. Every method spends the same budget.
+### P02b - Smaller scales, finer grids, other functions (ready to run)
+
+- Question: do smaller scales and finer partitions change the P02 ordering, and does it hold on other functions?
+- Design: seeds 0-9; dimension {10, 30}; 6,000 evaluations; functions Rastrigin, Ackley (+-32.768), Schwefel (+-500); grids 6x6, 10x10, 15x15; SOM, SOMNN, KMEANS, PCAGRID and RAND with pooling radius 0 (one region), 1, 2; kNN with k = 3, 5, 10, 25; controls GLOBAL, GTIME, PARTICLE. Same AUC, window, evidence rule and bootstrap as P02. "Improving" is a gain of the global best of at least 0.001 on every function (absolute threshold).
+- Pre-registered reading: (1) scale: for KNN (finest k = 3) and SOM (finest radius 0) the best variant is interior in a cell if it is not at an edge and the 95% interval of its paired AUC difference with the finest variant is above 0; if the best variant is the finest one, finer scales remain open. (2) The SOM beats KMEANS, PCAGRID and RAND in a (function, dimension) if its verdict is "SOM better" for each on at least one grid; the reading holds if this is true in both dimensions on at least two of three functions. (3) kNN is not beaten in a (function, dimension) if the SOM beats it on no grid; the reading holds if this is true in both dimensions on at least two of three functions.
+- Freezing: after the reading is logged, choose one SOM variant (radius, grid), one kNN k and one expectation per competitor ("better", "equal" or "worse" for the SOM); written once to `results/P02b/frozen_detectors.json`.
+- Cost: about 30 minutes per function on the full design.
+- Notebook: `notebooks/09_P02b_scales_and_functions.ipynb`; code: `src/partition_extension.py`; prerequisite: `patch_p02b_objectives.py` (adds Ackley, Schwefel and an objective option to the PSO runner; P01-P02 behave as before).
+
+### P02c - Confirmation on untouched seeds (ready to run after P02b)
+
+- Question: do the frozen conclusions hold on seeds that played no part in choosing the detectors?
+- Design: seeds 100-129; the frozen functions, dimensions, budget, SOM variant (radius, grid) and kNN k. The SOM is compared with every competitor at the same radius and grid (GLOBAL, GTIME, PARTICLE, KNN, SOMNN, KMEANS, PCAGRID, RAND); no best-variant selection. A hash of the frozen file is stored on the first run; a change stops the notebook. No trial runs on these seeds.
+- Pre-registered reading: paired AUC difference (SOM minus competitor) with a 95% seed-bootstrap interval; verdict "better", "equal" or "worse"; a conclusion is confirmed in a cell if the verdict equals the frozen expectation, and overall if it is confirmed in both dimensions on at least two functions. Failed conclusions are reported as not confirmed; nothing is re-tuned.
+- Cost: roughly 1-1.5 hours (3 functions x 2 dimensions x 30 seeds, one grid).
+- Notebook: `notebooks/10_P02c_confirmation.ipynb`.
+
+### P03 - Re-seeding stagnating particles: trigger x target
+
+- Question: when re-seeding stagnating particles, does the SOM help by deciding when (trigger) or by choosing where (target), and does either beat simple choices at equal evaluation budget?
+- Design (factorial; every method spends the same budget): triggers = GLOBAL rule, kNN rule (frozen from P02c), SOM rule; targets = uniform random, farthest point from the recent archive (geometry baseline, no SOM), SOM low-activity neuron (sample uniformly inside the neuron's Voronoi cell, using a neuron whose pooled visits are lowest); plus references: standard PSO without re-seeding, tuned PSO (COG), ring topology, and periodic random restarts at a matched rate. Matched re-seed rates across triggers are required (otherwise the comparison is confounded, as in E04).
+- Metrics: final best at 6,000 evaluations; evaluations to reach a target value; share of re-seeds that lead to a new global best within 100 evaluations; re-seed rate.
+- Pre-registered reading: the SOM matters as a target if SOM-target beats farthest-point-target with the same trigger (interval of the paired difference in final best below 0 on at least 2 of 3 functions); the SOM matters as a trigger only if SOM-trigger beats kNN-trigger with the same target. No claim if only the full SOM method beats the baseline but not the matched controls.
 - Rationale: skipping an evaluation is risky (E02-E04 showed flagged candidates can improve); re-seeding changes where the swarm searches instead of withholding evaluations.
+
+### P04 - SOM as an index for kNN queries
+
+- Question: on archives much larger than the 100-point window, does a SOM index return the same (or nearly the same) nearest neighbours as direct search at a lower cost than a k-d tree and brute force?
+- Design: archive sizes {1e3, 1e4, 1e5}, dimension {10, 30}, archive points from PSO logs and from uniform and clustered synthetic data; queries: k = 10 nearest neighbours of new points; methods: brute force, scipy cKDTree, SOM index (search the neighbouring neurons of the query's best-matching unit, with the number of searched neurons as a parameter). Metrics: exactness (recall of the true 10 neighbours), distance computations, wall-clock time, index build and update cost (the SOM must be retrained or updated as the archive grows).
+- Pre-registered reading: the SOM index is useful only if recall >= 0.95 at fewer distance computations and lower total time (build included) than the k-d tree in at least one size and dimension; otherwise it is reported as not useful at these sizes.
+- Why now: E01 showed exactness; P02 shows that a kNN rule is already a strong detector, which makes a fast kNN search the natural use of the SOM.
 
 ### A01 - ACO
 
 - Question: how does a SOM-region pheromone with evaporation compare with an ACOR-style archive of best solutions?
-- Status: only after P02-P03 give a clear picture.
+- Status: after P03; the same trigger/target distinction applies (pheromone as a score vs as a sampling guide).
+
+### Order and stopping rules
+
+1. P02b (development seeds) and P04 (independent) in parallel.
+2. P02c, once P02b has frozen the detectors.
+3. P03, once P02c has fixed the detector and the matched re-seed rate.
+4. A01 only if P03 shows a role for the SOM.
+5. Stop and write up if P02c shows the SOM is not better than kNN and P03 shows no SOM target effect: the contribution is then "regional information helps PSO diagnosis; the SOM is not necessary; the SOM index is (or is not) useful at scale (P04)". This is a reportable outcome.
 
 ## Paused ES experiments
 
@@ -268,6 +361,7 @@ All settings below are proposals to be fixed before any run. Development seeds a
 
 - What does "more complex models" mean: surrogate or model-assisted algorithms, or population algorithms with memory?
 - What counts as success: better final objective, fewer evaluations to a target, or an analysis of when the SOM helps?
-- Which benchmark functions, dimensions and evaluation budgets are expected for PSO?
-- Should the SOM store as the region memory, or should a simpler archive be tested first?
+- Is a negative or partial result on the SOM's role acceptable as the main finding?
+- Which benchmark functions, dimensions and evaluation budgets are expected for PSO? (P02b proposes Rastrigin, Ackley and Schwefel at d = 10 and 30.)
+- Should the SOM stay as the region memory, or should a simpler archive be tested first?
 - Expected deliverable: report, paper draft or presentation?
